@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MIS Data Portal — Bodyzone</title>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #f1f5f9;
+            font-family: 'Lexend', sans-serif;
+            min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            color: #0f172a;
+        }
+        .card {
+            background: #fff; border-radius: 24px;
+            box-shadow: 0 12px 48px rgba(0,0,0,0.12);
+            padding: 2.5rem; width: 100%; max-width: 560px;
+        }
+        .brand { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 1.8rem; }
+        .brand-icon {
+            width: 50px; height: 50px;
+            background: linear-gradient(135deg,#3b82f6,#8b5cf6);
+            border-radius: 14px; display: flex; align-items: center;
+            justify-content: center; font-size: 1.5rem; color: #fff;
+        }
+        .brand-text h1 { font-size: 1.3rem; font-weight: 700; color: #1e293b; }
+        .brand-text p  { font-size: 0.82rem; color: #64748b; }
+        .divider { height: 1px; background: #e2e8f0; margin: 1.4rem 0; }
+
+        /* Auth Banner */
+        .auth-banner {
+            border-radius: 12px; padding: 1rem 1.2rem;
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 0.88rem; margin-bottom: 1.4rem; gap: 1rem;
+        }
+        .auth-ok  { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+        .auth-no  { background: #fff7ed; border: 1px solid #fed7aa; color: #92400e; }
+        .btn-connect {
+            background: #ea4335; color: white; border: none;
+            border-radius: 8px; padding: 0.5rem 1rem;
+            font-family: 'Lexend', sans-serif; font-weight: 700;
+            font-size: 0.82rem; cursor: pointer; white-space: nowrap;
+            text-decoration: none; display: inline-block;
+        }
+        .btn-connect:hover { background: #c0392b; }
+
+        /* Sheet link */
+        .sheet-link {
+            display: flex; align-items: center; gap: 0.8rem;
+            background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+            padding: 0.8rem 1.1rem; text-decoration: none; color: #334155;
+            font-weight: 600; font-size: 0.88rem; transition: 0.2s; margin-bottom: 1.2rem;
+        }
+        .sheet-link:hover { background: #eff6ff; border-color: #3b82f6; color: #1d4ed8; }
+
+        /* Sync Button */
+        .sync-btn {
+            width: 100%; background: linear-gradient(135deg,#3b82f6,#2563eb);
+            color: white; border: none; border-radius: 14px; padding: 1.1rem;
+            font-size: 1.05rem; font-weight: 700; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 0.7rem;
+            font-family: 'Lexend', sans-serif; transition: 0.2s;
+        }
+        .sync-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(59,130,246,0.4); }
+        .sync-btn:disabled { opacity: 0.65; cursor: not-allowed; transform: none; }
+
+        /* Auto-sync */
+        .auto-row {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-top: 1rem; padding: 0.75rem 1rem;
+            background: #f8fafc; border-radius: 10px; font-size: 0.85rem; color: #475569;
+        }
+        .toggle { position: relative; display: inline-block; width: 40px; height: 22px; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; inset: 0; background: #cbd5e1; border-radius: 22px; cursor: pointer; transition: 0.3s; }
+        .slider:before { content:''; position: absolute; width:16px; height:16px; left:3px; bottom:3px; background:#fff; border-radius:50%; transition:0.3s; }
+        input:checked + .slider { background: #3b82f6; }
+        input:checked + .slider:before { transform: translateX(18px); }
+
+        /* Status */
+        .status-box { margin-top: 1.2rem; border-radius: 10px; padding: 1rem 1.2rem; display: none; font-size: 0.88rem; line-height: 1.7; }
+        .s-idle    { background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; display:block; }
+        .s-loading { background:#fefce8; border:1px solid #fde68a; color:#92400e; display:block; }
+        .s-success { background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; display:block; }
+        .s-error   { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; display:block; }
+
+        .pills { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.6rem; }
+        .pill { background: rgba(0,0,0,0.07); border-radius: 20px; padding: 0.2rem 0.75rem; font-size: 0.78rem; font-weight: 600; }
+        .last-sync { text-align: center; font-size: 0.75rem; color: #94a3b8; margin-top: 0.8rem; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spin { display: inline-block; animation: spin 1s linear infinite; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <!-- Brand -->
+    <div class="brand">
+        <div class="brand-icon"><i class="ph-fill ph-database"></i></div>
+        <div class="brand-text">
+            <h1>MIS Data Portal</h1>
+            <p>Bodyzone CMD Dashboard — Live Sync Engine</p>
+        </div>
+    </div>
+
+    <!-- Auth Status Banner -->
+    <div id="authBanner" class="auth-banner auth-no">
+        <span><i class="ph-bold ph-warning"></i> Checking Google connection...</span>
+    </div>
+
+    <!-- Open Sheet -->
+    <a class="sheet-link" href="https://docs.google.com/spreadsheets/d/1beTgBssBpY6n5XU4pIX9JMajxCLDP6LkoEpea4zlgHY/edit" target="_blank">
+        <i class="ph-fill ph-google-logo"></i>
+        Open Bodyzone Master Google Sheet
+        <i class="ph-bold ph-arrow-square-out" style="margin-left:auto;opacity:0.5;font-size:0.9rem;"></i>
+    </a>
+
+    <div class="divider"></div>
+
+    <!-- Sync Button -->
+    <button class="sync-btn" id="syncBtn" onclick="runSync()">
+        <i class="ph-bold ph-arrows-clockwise"></i>
+        Sync Now from Google Sheets
+    </button>
+
+    <!-- Auto-sync -->
+    <div class="auto-row">
+        <span>Auto-sync every 5 minutes</span>
+        <label style="display:flex;align-items:center;gap:0.5rem;">
+            <span id="autoLabel" style="font-weight:600;font-size:0.82rem;">OFF</span>
+            <label class="toggle">
+                <input type="checkbox" id="autoToggle" onchange="toggleAutoSync()">
+                <span class="slider"></span>
+            </label>
+        </label>
+    </div>
+
+    <!-- Status -->
+    <div id="statusBox" class="status-box s-idle">
+        <i class="ph-bold ph-info"></i> Click <strong>Sync Now</strong> to pull the latest data from Google Sheets.
+    </div>
+    <div class="last-sync" id="lastSync"></div>
+</div>
+
+<script>
+const DB_KEY = 'Bodyzone_Relational_DB';
+let autoTimer = null;
+
+// ─── Check auth status on load ────────────────────────────────────────────────
+window.onload = async function () {
+    try {
+        const res  = await fetch('/api/auth-status');
+        const data = await res.json();
+        const banner = document.getElementById('authBanner');
+
+        if (data.authenticated) {
+            banner.className = 'auth-banner auth-ok';
+            banner.innerHTML = '<span><i class="ph-fill ph-check-circle"></i> Google Sheets connected and ready.</span>';
+        } else {
+            banner.className = 'auth-banner auth-no';
+            banner.innerHTML = `
+                <span><i class="ph-bold ph-warning"></i> Google account not connected yet.</span>
+                <a class="btn-connect" href="/auth/google">
+                    <i class="ph-bold ph-google-logo"></i> Connect Google
+                </a>`;
+        }
+    } catch(e) {
+        document.getElementById('authBanner').innerHTML =
+            '<span>⚠️ Server not reachable. Make sure <code>node server.js</code> is running.</span>';
+    }
+
+    if (localStorage.getItem(DB_KEY)) {
+        setStatus('idle', '<i class="ph-bold ph-database"></i> Cached data found. Click <strong>Sync Now</strong> to refresh with latest sheet data.');
+    }
+};
+
+// ─── Sync ─────────────────────────────────────────────────────────────────────
+async function runSync() {
+    setBtnLoading();
+    setStatus('loading', '<span class="spin"><i class="ph-bold ph-arrows-clockwise"></i></span> Fetching live data from Google Sheets...');
+
+    try {
+        const res  = await fetch('/api/sync');
+        const json = await res.json();
+
+        if (!res.ok || json.error) {
+            if (res.status === 401) {
+                setStatus('error',
+                    '<strong>Not authenticated.</strong> ' +
+                    '<a href="/auth/google" style="color:#dc2626;font-weight:700;">Click here to connect Google →</a>');
+            } else {
+                setStatus('error', '<strong>Error:</strong> ' + (json.error || 'Unknown error'));
+            }
+            return;
+        }
+
+        const db = json.data;
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+
+        const now = new Date().toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+        document.getElementById('lastSync').innerText = 'Last synced: ' + now;
+
+        setStatus('success',
+            '<strong><i class="ph-bold ph-check-circle"></i> Sync Successful!</strong><br>' +
+            '<div class="pills">' +
+                '<span class="pill">Sales: '     + (db.sales    || []).length + '</span>' +
+                '<span class="pill">Inquiries: ' + (db.inquiry  || []).length + '</span>' +
+                '<span class="pill">Members: '   + (db.members  || []).length + '</span>' +
+                '<span class="pill">Trainers: '  + (db.trainers || []).length + '</span>' +
+                '<span class="pill">Feedback: '  + (db.feedback || []).length + '</span>' +
+            '</div>' +
+            '<div style="margin-top:0.5rem;">CMD War Room is now updated with the latest data.</div>'
+        );
+
+    } catch (err) {
+        setStatus('error', '<strong>Network Error:</strong> ' + err.message + '. Is the server running?');
+    } finally {
+        resetBtn();
+    }
+}
+
+// ─── Auto-sync ────────────────────────────────────────────────────────────────
+function toggleAutoSync() {
+    const on = document.getElementById('autoToggle').checked;
+    document.getElementById('autoLabel').innerText = on ? 'ON' : 'OFF';
+    if (on) {
+        runSync();
+        autoTimer = setInterval(runSync, 5 * 60 * 1000);
+    } else {
+        if (autoTimer) clearInterval(autoTimer);
+        autoTimer = null;
+    }
+}
+
+// ─── UI helpers ───────────────────────────────────────────────────────────────
+function setBtnLoading() {
+    const btn = document.getElementById('syncBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"><i class="ph-bold ph-arrows-clockwise"></i></span> Syncing...';
+}
+function resetBtn() {
+    const btn = document.getElementById('syncBtn');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="ph-bold ph-arrows-clockwise"></i> Sync Now from Google Sheets';
+}
+function setStatus(type, html) {
+    const box = document.getElementById('statusBox');
+    box.className = 'status-box s-' + type;
+    box.innerHTML = html;
+}
+</script>
+</body>
+</html>

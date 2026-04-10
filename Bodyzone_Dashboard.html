@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bodyzone CMD Command Center</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- PapaParse for CSV reading -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --panel-bg: rgba(255, 255, 255, 0.03);
+            --panel-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-sub: #8b949e;
+            --accent-cyan: #00f2fe;
+            --accent-pink: #ff0844;
+            --accent-green: #00e676;
+            --accent-purple: #9d4edd;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(0, 242, 254, 0.05), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(255, 8, 68, 0.05), transparent 25%);
+            padding: 2rem;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--panel-border);
+        }
+
+        .header-title h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -1px;
+        }
+
+        .header-title p {
+            color: var(--text-sub);
+            font-size: 1rem;
+            margin-top: 0.2rem;
+        }
+
+        .upload-section {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .upload-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--panel-border);
+            color: white;
+            padding: 0.8rem 1.5rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .upload-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: var(--accent-cyan);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 242, 254, 0.2);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        /* KPI Grid */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .kpi-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            padding: 1.5rem;
+            backdrop-filter: blur(16px);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: gradient;
+        }
+
+        .kpi-card.rev::before { background: linear-gradient(90deg, var(--accent-cyan), #4facfe); }
+        .kpi-card.lead::before { background: linear-gradient(90deg, var(--accent-purple), #c77dff); }
+        .kpi-card.retention::before { background: linear-gradient(90deg, var(--accent-green), #69f0ae); }
+        .kpi-card.risk::before { background: linear-gradient(90deg, var(--accent-pink), #ff4d4d); }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .kpi-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            color: var(--text-sub);
+            font-weight: 600;
+        }
+
+        .kpi-header i {
+            font-size: 1.5rem;
+            color: white;
+            opacity: 0.8;
+        }
+
+        .kpi-value {
+            font-size: 2.2rem;
+            font-weight: 800;
+            margin-bottom: 0.3rem;
+        }
+
+        .kpi-trend {
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .trend-up { color: var(--accent-green); }
+        .trend-down { color: var(--accent-pink); }
+
+        /* Charts Section */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .charts-grid-secondary {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .chart-container {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            padding: 1.5rem;
+            backdrop-filter: blur(16px);
+            min-height: 350px;
+            position: relative;
+        }
+
+        .chart-header {
+            margin-bottom: 1rem;
+            font-size: 1.2rem;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        canvas {
+            max-height: 300px;
+            width: 100% !important;
+        }
+        
+        .empty-state {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: var(--text-sub);
+        }
+
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="header-title">
+            <h1>Bodyzone Command Center</h1>
+            <p>Layer 1: Daily Revenue & Retention Intelligence</p>
+        </div>
+        <div class="upload-section">
+            <a href="Bodyzone_Sample_Data.csv" download class="upload-btn" style="text-decoration:none; font-size:0.9rem;">
+                <i class="ph ph-download-simple"></i> Get Template
+            </a>
+            <label class="upload-btn">
+                <i class="ph ph-upload-simple"></i> Upload CSV Data
+                <input type="file" id="csvFileInput" accept=".csv">
+            </label>
+        </div>
+    </div>
+
+    <!-- KPI Grid -->
+    <div class="kpi-grid">
+        <div class="kpi-card rev">
+            <div class="kpi-header">
+                <span>TOTAL REVENUE MTD</span>
+                <i class="ph ph-currency-inr"></i>
+            </div>
+            <div class="kpi-value" id="kpi-revenue">₹0</div>
+            <div class="kpi-trend trend-up"><i class="ph ph-trend-up"></i> <span id="kpi-revenue-trend">+0% vs Last Week</span></div>
+        </div>
+
+        <div class="kpi-card lead">
+            <div class="kpi-header">
+                <span>CONVERSION RATE</span>
+                <i class="ph ph-funnel"></i>
+            </div>
+            <div class="kpi-value" id="kpi-conversion">0%</div>
+            <div class="kpi-trend trend-up"><i class="ph ph-lightning"></i> <span id="kpi-conversion-trend">0 Leads Generated</span></div>
+        </div>
+
+        <div class="kpi-card retention">
+            <div class="kpi-header">
+                <span>RENEWAL SUCCESS</span>
+                <i class="ph ph-arrows-clockwise"></i>
+            </div>
+            <div class="kpi-value" id="kpi-renewal">0%</div>
+            <div class="kpi-trend trend-up"><i class="ph ph-check-circle"></i> <span id="kpi-renewal-trend">0/0 Renewals Done</span></div>
+        </div>
+
+        <div class="kpi-card risk">
+            <div class="kpi-header">
+                <span>AT RISK MEMBERS</span>
+                <i class="ph ph-warning"></i>
+            </div>
+            <div class="kpi-value" id="kpi-risk">0</div>
+            <div class="kpi-trend trend-down"><i class="ph ph-siren"></i> <span>Requires immediate action</span></div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+        <div class="chart-container">
+            <div class="chart-header">Revenue Stream (Last 7 Days) <i class="ph ph-chart-line-up"></i></div>
+            <div id="chart1-empty" class="empty-state">
+                <i class="ph ph-file-csv"></i>
+                <p>Upload data to see insights</p>
+            </div>
+            <canvas id="revenueChart"></canvas>
+        </div>
+        <div class="chart-container">
+            <div class="chart-header">Sales Funnel <i class="ph ph-funnel-simple"></i></div>
+            <canvas id="funnelChart"></canvas>
+        </div>
+    </div>
+
+    <div class="charts-grid-secondary">
+        <div class="chart-container">
+            <div class="chart-header">Retention Engine <i class="ph ph-users-three"></i></div>
+            <canvas id="retentionChart"></canvas>
+        </div>
+        <div class="chart-container" style="display: flex; flex-direction: column;">
+            <div class="chart-header">AI AIerts (Demo) <i class="ph ph-brain"></i></div>
+            <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; margin-top:0.5rem;" id="ai-alerts">
+                <div style="background: rgba(255,8,68,0.1); border-left: 3px solid var(--accent-pink); padding: 1rem; border-radius: 0 8px 8px 0;">
+                    <strong style="color:var(--accent-pink); display:block; margin-bottom:0.3rem;"><i class="ph ph-warning-circle"></i> High Risk Warning</strong>
+                    Low conversions detected vs Leads generated. Issue lies in the <b>Sales Team Closing</b>, not marketing.
+                </div>
+                <div style="background: rgba(0,242,254,0.1); border-left: 3px solid var(--accent-cyan); padding: 1rem; border-radius: 0 8px 8px 0;">
+                    <strong style="color:var(--accent-cyan); display:block; margin-bottom:0.3rem;"><i class="ph ph-trend-up"></i> Opportunity</strong>
+                    Over 15 members are "At Risk" with low attendance this week. Calling them today can save 20% of MRR drop-off.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables for charts
+        let revenueChartInst = null;
+        let funnelChartInst = null;
+        let retentionChartInst = null;
+
+        // Configuration for Chart.js Defaults
+        Chart.defaults.color = '#8b949e';
+        Chart.defaults.font.family = "'Outfit', sans-serif";
+
+        document.getElementById('csvFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                Papa.parse(file, {
+                    header: true,
+                    dynamicTyping: true,
+                    complete: function(results) {
+                        processData(results.data);
+                    }
+                });
+            }
+        });
+
+        function formatINR(val) {
+            return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
+        }
+
+        function processData(data) {
+            // Filter empty rows
+            const validData = data.filter(r => r.Date);
+            if(validData.length === 0) return;
+
+            document.getElementById('chart1-empty').style.display = 'none';
+
+            // Calculate KPIs (assuming aggregated over the dataset or latest)
+            let totalNewMembershipsRev = 0;
+            let totalPTRev = 0;
+            let totalLeads = 0;
+            let totalConversions = 0;
+            let latestActive = 0;
+            let latestRisk = 0;
+            let totalRenewalsDue = 0;
+            let totalRenewalsDone = 0;
+
+            const dates = [];
+            const newMembRevArr = [];
+            const ptRevArr = [];
+
+            validData.forEach((row, i) => {
+                totalNewMembershipsRev += (row.New_Memberships_Rev || 0);
+                totalPTRev += (row.PT_Rev || 0);
+                totalLeads += (row.Leads || 0);
+                totalConversions += (row.Conversions || 0);
+                totalRenewalsDue += (row.Renewals_Due || 0);
+                totalRenewalsDone += (row.Renewals_Done || 0);
+                
+                if (i === validData.length - 1) {
+                    // Latest snapshot based on last row
+                    latestActive = row.Active_Members || 0;
+                    latestRisk = row.Members_At_Risk || 0;
+                }
+
+                // Format Date slightly
+                dates.push(row.Date.toString().substring(5)); // e.g. '10-01'
+                newMembRevArr.push(row.New_Memberships_Rev || 0);
+                ptRevArr.push(row.PT_Rev || 0);
+            });
+
+            const totalRev = totalNewMembershipsRev + totalPTRev;
+            const conversionRate = totalLeads > 0 ? ((totalConversions / totalLeads) * 100).toFixed(1) : 0;
+            const renewalRate = totalRenewalsDue > 0 ? ((totalRenewalsDone / totalRenewalsDue) * 100).toFixed(1) : 0;
+
+            // Update DOM KPIs
+            document.getElementById('kpi-revenue').innerText = formatINR(totalRev);
+            document.getElementById('kpi-conversion').innerText = conversionRate + '%';
+            document.getElementById('kpi-conversion-trend').innerText = totalLeads + " Leads / " + totalConversions + " Deals";
+            document.getElementById('kpi-renewal').innerText = renewalRate + '%';
+            document.getElementById('kpi-renewal-trend').innerText = totalRenewalsDone + " / " + totalRenewalsDue + " Renewed";
+            document.getElementById('kpi-risk').innerText = latestRisk;
+
+            // Render Charts
+            renderRevenueChart(dates, newMembRevArr, ptRevArr);
+            renderFunnelChart(totalLeads, totalConversions);
+            renderRetentionChart(latestActive, latestRisk);
+        }
+
+        function renderRevenueChart(labels, newMemb, pt) {
+            const ctx = document.getElementById('revenueChart').getContext('2d');
+            if(revenueChartInst) revenueChartInst.destroy();
+
+            // Gradient for lines
+            let grad1 = ctx.createLinearGradient(0, 0, 0, 400);
+            grad1.addColorStop(0, 'rgba(0, 242, 254, 0.5)');
+            grad1.addColorStop(1, 'rgba(0, 242, 254, 0)');
+
+            let grad2 = ctx.createLinearGradient(0, 0, 0, 400);
+            grad2.addColorStop(0, 'rgba(157, 78, 221, 0.5)');
+            grad2.addColorStop(1, 'rgba(157, 78, 221, 0)');
+
+            revenueChartInst = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'New Memberships',
+                            data: newMemb,
+                            borderColor: '#00f2fe',
+                            backgroundColor: grad1,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#00f2fe'
+                        },
+                        {
+                            label: 'PT Revenue',
+                            data: pt,
+                            borderColor: '#9d4edd',
+                            backgroundColor: grad2,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#9d4edd'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top', labels: { color: '#fff'} } },
+                    scales: {
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' }, border: { dash: [4, 4] } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function renderFunnelChart(leads, conversions) {
+            const ctx = document.getElementById('funnelChart').getContext('2d');
+            if(funnelChartInst) funnelChartInst.destroy();
+
+            funnelChartInst = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Leads', 'Conversions'],
+                    datasets: [{
+                        label: 'Counts',
+                        data: [leads, conversions],
+                        backgroundColor: ['#4facfe', '#00e676'],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' } }
+                    }
+                }
+            });
+        }
+
+        function renderRetentionChart(active, risk) {
+            const ctx = document.getElementById('retentionChart').getContext('2d');
+            if(retentionChartInst) retentionChartInst.destroy();
+
+            retentionChartInst = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Healthy Members', 'At Risk'],
+                    datasets: [{
+                        data: [active - risk, risk],
+                        backgroundColor: ['#00e676', '#ff0844'],
+                        borderWidth: 0,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#fff' } }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

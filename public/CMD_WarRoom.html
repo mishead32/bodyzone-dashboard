@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CMD Dashboard — Bodyzone</title>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        :root {
+            --bg:#0b0f19; --panel:rgba(26,32,44,0.8); --border:rgba(255,255,255,0.09);
+            --main:#f8fafc; --muted:#94a3b8;
+            --blue:#3b82f6; --green:#10b981; --red:#ef4444; --purple:#8b5cf6; --amber:#f59e0b;
+        }
+        *{margin:0;padding:0;box-sizing:border-box;font-family:'Lexend',sans-serif;}
+        body{background:var(--bg);color:var(--main);height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+        /* ── TOP NAV ── */
+        .top-nav{
+            background:#111827;border-bottom:1px solid var(--border);
+            padding:0 1.5rem;display:flex;align-items:center;
+            justify-content:space-between;height:62px;flex-shrink:0;gap:1rem;
+        }
+        .brand{font-size:1.25rem;font-weight:800;display:flex;align-items:center;gap:0.5rem;white-space:nowrap;}
+        .brand span{color:var(--blue);}
+
+        /* ── SYNC AREA (top-right) ── */
+        .sync-area{
+            display:flex;align-items:center;gap:0.8rem;flex-shrink:0;
+        }
+        .sync-status{font-size:0.72rem;color:var(--muted);white-space:nowrap;text-align:right;line-height:1.4;}
+        .sync-status .dot{color:var(--green);font-size:0.8rem;}
+        .sync-status .err{color:var(--red);}
+        .btn-sync{
+            background:linear-gradient(135deg,#3b82f6,#2563eb);
+            color:white;border:none;border-radius:8px;
+            padding:0.45rem 1rem;font-size:0.82rem;font-weight:700;
+            cursor:pointer;font-family:'Lexend',sans-serif;
+            display:flex;align-items:center;gap:0.4rem;white-space:nowrap;
+            transition:0.2s;
+        }
+        .btn-sync:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 4px 12px rgba(59,130,246,0.4);}
+        .btn-sync:disabled{opacity:0.6;cursor:not-allowed;transform:none;}
+        /* Auto-sync toggle */
+        .auto-row{display:flex;align-items:center;gap:0.4rem;font-size:0.75rem;color:var(--muted);white-space:nowrap;}
+        .toggle{position:relative;display:inline-block;width:34px;height:18px;flex-shrink:0;}
+        .toggle input{opacity:0;width:0;height:0;}
+        .slider{position:absolute;inset:0;background:#334155;border-radius:18px;cursor:pointer;transition:0.3s;}
+        .slider:before{content:'';position:absolute;width:12px;height:12px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:0.3s;}
+        input:checked+.slider{background:var(--blue);}
+        input:checked+.slider:before{transform:translateX(16px);}
+        .auto-lbl{font-weight:600;font-size:0.72rem;}
+
+        /* ── FILTER BAR ── */
+        .filter-bar{
+            background:rgba(17,24,39,0.95);padding:0.7rem 1.5rem;
+            border-bottom:1px solid var(--border);
+            display:flex;align-items:center;gap:0.9rem;flex-wrap:wrap;flex-shrink:0;
+        }
+        .fg{display:flex;align-items:center;gap:0.4rem;}
+        .fg label{font-size:0.78rem;color:var(--muted);font-weight:500;}
+
+        /* Date wrapper — text shows DD/MMM/YYYY, hidden picker opens calendar */
+        .date-wrap{position:relative;display:inline-flex;align-items:center;}
+        .date-inp{
+            background:rgba(0,0,0,0.5);border:1px solid var(--border);
+            color:white;padding:0.38rem 0.65rem;border-radius:6px;
+            outline:none;font-family:'Lexend',sans-serif;font-size:0.82rem;
+            width:106px;text-align:center;cursor:pointer;
+        }
+        .date-inp:focus{border-color:var(--blue);}
+        .cal-icon{position:absolute;right:6px;color:var(--muted);font-size:0.9rem;pointer-events:none;}
+        /* Hidden native date input — positioned over icon for click */
+        .date-picker-hidden{
+            position:absolute;right:0;top:0;width:28px;height:100%;
+            opacity:0;cursor:pointer;border:none;padding:0;
+        }
+        .btn-pre{
+            background:rgba(255,255,255,0.06);border:1px solid var(--border);
+            color:white;padding:0.38rem 0.85rem;border-radius:6px;
+            cursor:pointer;font-size:0.78rem;font-family:'Lexend',sans-serif;transition:0.2s;
+        }
+        .btn-pre:hover,.btn-pre.active{background:var(--blue);border-color:var(--blue);}
+        .btn-apply{
+            background:var(--green);color:#000;font-weight:700;border:none;
+            padding:0.38rem 1.1rem;border-radius:6px;cursor:pointer;
+            font-family:'Lexend',sans-serif;font-size:0.8rem;
+            display:flex;align-items:center;gap:0.3rem;
+        }
+        .db-live{margin-left:auto;color:var(--green);font-size:0.72rem;font-weight:600;letter-spacing:0.5px;display:none;}
+
+        /* ── WORKSPACE ── */
+        .workspace{flex:1;overflow-y:auto;padding:1.5rem 1.5rem 2rem;}
+
+        /* ── GRID ── */
+        .grid{display:grid;gap:1.1rem;grid-template-columns:repeat(12,1fr);margin-bottom:1.2rem;}
+        .col-12{grid-column:span 12;}.col-8{grid-column:span 8;}
+        .col-6{grid-column:span 6;}.col-4{grid-column:span 4;}.col-3{grid-column:span 3;}
+
+        /* ── PANEL ── */
+        .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:1.2rem;display:flex;flex-direction:column;}
+        .panel-hd{font-size:0.92rem;font-weight:700;margin-bottom:0.9rem;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:0.6rem;}
+
+        /* ── SECTION HEADING ── */
+        .sec-hd{font-size:1.05rem;font-weight:800;margin-bottom:0.9rem;padding-bottom:0.4rem;border-bottom:1px solid var(--border);}
+
+        /* ── LAYER DIVIDER ── */
+        .layer-sep{border:none;border-top:2px solid rgba(255,255,255,0.06);margin:1.8rem 0 1.4rem;}
+        .layer-title{font-size:1.05rem;font-weight:800;color:white;margin-bottom:1rem;}
+
+        /* ── METRICS ── */
+        .big-num{font-size:2.2rem;font-weight:800;line-height:1.1;}
+        .sub-lbl{font-size:0.75rem;color:var(--muted);margin-bottom:0.12rem;}
+        .t-up{color:var(--green);}.t-dn{color:var(--red);}
+
+        /* ── LIST ROWS ── */
+        .lr{display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0;border-bottom:1px dashed rgba(255,255,255,0.06);}
+        .lr:last-child{border-bottom:none;}
+        .ll{color:var(--muted);font-size:0.83rem;}
+        .lv{font-weight:700;font-size:0.95rem;}
+
+        /* ── PROGRESS BAR ── */
+        .prog-track{width:100%;height:7px;background:rgba(255,255,255,0.08);border-radius:4px;margin-top:0.5rem;overflow:hidden;}
+        .prog-fill{height:100%;border-radius:4px;transition:width 0.6s ease;}
+
+        /* ── GENDER PILLS ── */
+        .g-row{display:flex;gap:0.7rem;margin-top:0.9rem;flex-wrap:wrap;}
+        .gpill{flex:1;min-width:80px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:10px;padding:0.7rem;text-align:center;}
+        .gpill .gn{font-size:1.5rem;font-weight:800;}
+        .gpill .gl{font-size:0.7rem;color:var(--muted);margin-top:0.1rem;}
+        .gpill .gp{font-size:0.76rem;font-weight:700;margin-top:0.1rem;}
+
+        /* ── CHART ── */
+        canvas{max-height:200px;width:100%!important;margin-top:0.7rem;}
+
+        /* ── TABLE ── */
+        .tbl-wrap{overflow-x:auto;margin-top:0.7rem;}
+        table{width:100%;border-collapse:collapse;}
+        th{color:var(--muted);font-size:0.73rem;font-weight:600;text-transform:uppercase;padding:0.5rem 0.7rem;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+        td{font-size:0.83rem;padding:0.55rem 0.7rem;border-bottom:1px solid rgba(255,255,255,0.04);vertical-align:middle;}
+        tr:last-child td{border-bottom:none;}
+        tr:hover td{background:rgba(255,255,255,0.025);}
+
+        /* ── BADGE ── */
+        .badge{display:inline-block;border-radius:20px;padding:0.17rem 0.6rem;font-size:0.7rem;font-weight:700;}
+        .b-green{background:rgba(16,185,129,0.15);color:var(--green);}
+        .b-red{background:rgba(239,68,68,0.15);color:var(--red);}
+
+        /* ── Sub-section heading inside panel ── */
+        .sub-hd{font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--amber);margin:0.9rem 0 0.5rem;padding-top:0.7rem;border-top:1px solid var(--border);}
+        .sub-hd:first-of-type{margin-top:0;padding-top:0;border-top:none;}
+
+        /* ── EMPTY ── */
+        .empty-state{text-align:center;color:var(--muted);padding:4rem 1rem;}
+        .empty-state i{font-size:2.8rem;margin-bottom:1rem;opacity:0.2;display:block;}
+
+        /* ── Sync spinner ── */
+        @keyframes spin{to{transform:rotate(360deg)}}
+        .spin{display:inline-block;animation:spin 1s linear infinite;}
+    </style>
+</head>
+<body>
+
+<!-- ══ TOP NAV ══ -->
+<div class="top-nav">
+    <div class="brand">
+        <i class="ph-fill ph-shield-check" style="color:var(--blue)"></i>
+        CMD Dashboard &nbsp;<span>Bodyzone</span>
+    </div>
+
+    <!-- ── SYNC CONTROLS (top-right) ── -->
+    <div class="sync-area">
+        <!-- Auto-sync toggle -->
+        <div class="auto-row">
+            <span>Auto-sync 5 min</span>
+            <label class="toggle">
+                <input type="checkbox" id="autoToggle" onchange="toggleAuto()">
+                <span class="slider"></span>
+            </label>
+            <span class="auto-lbl" id="autoLbl">OFF</span>
+        </div>
+
+        <!-- Status text -->
+        <div class="sync-status" id="syncStatus"></div>
+
+        <!-- Sync button -->
+        <button class="btn-sync" id="syncBtn" onclick="doSync()">
+            <i class="ph-bold ph-arrows-clockwise"></i> Sync Now
+        </button>
+    </div>
+</div>
+
+<!-- ══ FILTER BAR ══ -->
+<div class="filter-bar">
+    <!-- From date -->
+    <div class="fg">
+        <label>From:</label>
+        <div class="date-wrap">
+            <input class="date-inp" id="dFrom" placeholder="DD/MMM/YYYY" maxlength="11" autocomplete="off" readonly>
+            <i class="ph-bold ph-calendar-blank cal-icon"></i>
+            <!-- Hidden native date picker — user clicks calendar icon to open it -->
+            <input type="date" class="date-picker-hidden" id="pickerFrom" onchange="syncPicker('From')">
+        </div>
+    </div>
+
+    <!-- To date -->
+    <div class="fg">
+        <label>To:</label>
+        <div class="date-wrap">
+            <input class="date-inp" id="dTo" placeholder="DD/MMM/YYYY" maxlength="11" autocomplete="off" readonly>
+            <i class="ph-bold ph-calendar-blank cal-icon"></i>
+            <input type="date" class="date-picker-hidden" id="pickerTo" onchange="syncPicker('To')">
+        </div>
+    </div>
+
+    <button class="btn-pre" id="btn-today"     onclick="preset('today')">Today</button>
+    <button class="btn-pre" id="btn-yesterday" onclick="preset('yesterday')">Yesterday</button>
+    <button class="btn-pre active" id="btn-mtd" onclick="preset('mtd')">MTD</button>
+    <button class="btn-apply" onclick="render()"><i class="ph-bold ph-funnel"></i> Generate Reports</button>
+    <span class="db-live" id="dbLive">● LIVE DATA</span>
+</div>
+
+<!-- ══ WORKSPACE ══ -->
+<div class="workspace">
+
+    <!-- Empty state -->
+    <div id="emptyState" class="empty-state">
+        <i class="ph ph-database"></i>
+        No data loaded. Click <strong>Sync Now</strong> (top-right) to connect Google Sheets.
+    </div>
+
+    <div id="allContent" style="display:none;">
+
+        <!-- ═══════════════════════════════════════════
+             LAYER 1: CMD PANEL
+        ═══════════════════════════════════════════ -->
+
+        <!-- REPORT 1: Revenue -->
+        <div class="sec-hd" style="color:var(--blue)">Report 1: Revenue Intelligence</div>
+        <div class="grid">
+            <div class="panel col-6">
+                <div class="panel-hd">Achievement vs Target <i class="ph-fill ph-bullseye" style="color:var(--muted)"></i></div>
+                <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;">
+                    <div>
+                        <div class="sub-lbl">Actual Revenue Collected</div>
+                        <div class="big-num t-up" id="r1Actual">₹0</div>
+                    </div>
+                    <div style="text-align:right">
+                        <div class="sub-lbl">Monthly Target</div>
+                        <div class="big-num" style="font-size:1.4rem;color:var(--muted)" id="r1Target">₹0</div>
+                    </div>
+                </div>
+                <div style="margin-top:0.8rem;font-size:0.92rem;font-weight:700;" id="r1Pct">0% Achieved Till Date</div>
+                <div class="prog-track"><div class="prog-fill" id="r1Bar" style="width:0%;background:var(--red)"></div></div>
+            </div>
+            <div class="panel col-6">
+                <div class="panel-hd">Period vs Previous Period <i class="ph-fill ph-trend-up" style="color:var(--muted)"></i></div>
+                <canvas id="chartCmp"></canvas>
+            </div>
+        </div>
+
+        <!-- REPORT 2: CR Engine -->
+        <div class="sec-hd" style="color:var(--purple)">Report 2: CR Engine — Conversion Funnel</div>
+        <div class="grid">
+            <div class="panel col-6">
+                <div class="panel-hd">Inquiry Funnel <i class="ph-fill ph-funnel-simple" style="color:var(--purple)"></i></div>
+                <div class="lr"><span class="ll">Leads Generated (Inquiries)</span><span class="lv" id="r2Leads">0</span></div>
+                <div class="lr"><span class="ll">Walk-in Visits Done</span><span class="lv" id="r2Visits">0</span></div>
+                <div style="background:rgba(139,92,246,0.12);padding:0.6rem 0.8rem;border-radius:8px;display:flex;justify-content:space-between;align-items:center;margin:0.5rem 0;">
+                    <span style="color:white;font-weight:600;font-size:0.85rem;">Conversions (Order Won)</span>
+                    <span style="color:var(--purple);font-size:1.35rem;font-weight:800;" id="r2Conv">0</span>
+                </div>
+                <div class="lr"><span class="ll">Conversion Rate %</span><span class="lv t-up" id="r2Pct">0.0%</span></div>
+            </div>
+            <div class="panel col-6">
+                <div class="panel-hd">Lead Source Breakdown <i class="ph-fill ph-chart-pie" style="color:var(--muted)"></i></div>
+                <canvas id="chartSrc"></canvas>
+            </div>
+        </div>
+
+        <!-- REPORT 3: Retention -->
+        <div class="sec-hd" style="color:var(--green)">Report 3: Retention Engine</div>
+        <div class="grid">
+            <div class="panel col-12">
+                <div class="panel-hd">Member Base & Gender Split <i class="ph-fill ph-users" style="color:var(--green)"></i></div>
+                <div>
+                    <div class="sub-lbl">Total Active Members</div>
+                    <div class="big-num t-up" id="r3Active">0</div>
+                </div>
+                <div class="g-row" id="r3Gender"></div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════
+             LAYER 2: DEPT METRICS (same page, below)
+        ═══════════════════════════════════════════ -->
+        <hr class="layer-sep">
+        <div class="layer-title">Layer 2: Core Department Metrics</div>
+
+        <div class="grid">
+            <!-- New Memberships -->
+            <div class="panel col-6">
+                <div class="panel-hd">New Memberships <i class="ph-fill ph-user-plus" style="color:var(--muted)"></i></div>
+
+                <div class="sub-hd">NEW GT</div>
+                <div class="lr"><span class="ll">New GT Membership Sold</span><span class="lv" id="l2GtCnt">0</span></div>
+                <div class="lr"><span class="ll">New GT Revenue</span><span class="lv t-up" id="l2GtRev">₹0</span></div>
+
+                <div class="sub-hd">NEW PT</div>
+                <div class="lr"><span class="ll">New PT Membership Sold</span><span class="lv" id="l2PtCnt">0</span></div>
+                <div class="lr"><span class="ll">New PT Revenue</span><span class="lv t-up" id="l2PtRev">₹0</span></div>
+            </div>
+
+            <!-- Feedback -->
+            <div class="panel col-6">
+                <div class="panel-hd">Satisfaction Score — Shift wise Feedback <i class="ph-fill ph-star" style="color:var(--amber)"></i></div>
+                <div class="tbl-wrap">
+                    <table>
+                        <thead><tr><th>Shift</th><th>Avg Rating</th><th>Stars</th></tr></thead>
+                        <tbody id="l2Feedback"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Trainer Retention -->
+        <div class="grid">
+            <div class="panel col-12">
+                <div class="panel-hd">Trainer-wise Retention <i class="ph-fill ph-person-simple-run" style="color:var(--muted)"></i></div>
+                <div class="tbl-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Trainer</th>
+                                <th>Total Members</th>
+                                <th>Safe (Not Due)</th>
+                                <th>Overdue</th>
+                                <th>Retention %</th>
+                            </tr>
+                        </thead>
+                        <tbody id="l2Trainers"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /allContent -->
+</div><!-- /workspace -->
+
+<script>
+// ════════════════════════════════════════════
+//  CONSTANTS & DATE HELPERS
+// ════════════════════════════════════════════
+const DB_KEY  = 'Bodyzone_Relational_DB';
+const MN      = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MN_MAP  = {jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',
+                 jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};
+
+function localISO(d) {
+    return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().split('T')[0];
+}
+const TODAY     = localISO(new Date());
+const YESTERDAY = (() => { const d=new Date(); d.setDate(d.getDate()-1); return localISO(d); })();
+
+// "01/Apr/2026" → "2026-04-01"
+function parseDMY(v) {
+    if (!v) return null;
+    v = String(v).trim();
+    let m = v.match(/^(\d{1,2})\/([A-Za-z]{3})\/(\d{4})$/);
+    if (m) { const mo=MN_MAP[m[2].toLowerCase()]; return mo?`${m[3]}-${mo}-${m[1].padStart(2,'0')}`:null; }
+    if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.substring(0,10);
+    return null;
+}
+// "2026-04-01" → "01/Apr/2026"
+function fmtDMY(ymd) {
+    if (!ymd) return '';
+    const [y,m,d] = ymd.split('-');
+    return `${d}/${MN[Number(m)-1]}/${y}`;
+}
+// Set both text inputs
+function setDates(f,t) {
+    document.getElementById('dFrom').value = fmtDMY(f);
+    document.getElementById('dTo').value   = fmtDMY(t);
+    // Also sync hidden pickers so calendar shows correct month
+    document.getElementById('pickerFrom').value = f;
+    document.getElementById('pickerTo').value   = t;
+}
+function getFrom() { return parseDMY(document.getElementById('dFrom').value); }
+function getTo()   { return parseDMY(document.getElementById('dTo').value); }
+
+// Called when user picks a date from the calendar
+function syncPicker(which) {
+    const picker = document.getElementById('picker'+which);
+    const text   = document.getElementById('d'+which);
+    if (picker.value) {
+        text.value = fmtDMY(picker.value);
+        // Clear preset highlight since user picked manually
+        document.querySelectorAll('.btn-pre').forEach(b=>b.classList.remove('active'));
+    }
+}
+
+// Data date normaliser (safety — server now sends YYYY-MM-DD)
+function normDate(v) {
+    if (!v) return '';
+    v = String(v).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.substring(0,10);
+    let m = v.match(/^(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*[,\s]*(\d{4})$/);
+    if (m) { const mo=MN_MAP[m[2].toLowerCase()]||'01'; return `${m[3]}-${mo}-${m[1].padStart(2,'0')}`; }
+    return v;
+}
+function inRange(v,f,t) { const d=normDate(v); return !!(d&&d>=f&&d<=t); }
+function str(v) { return String(v||'').trim(); }
+const fmtINR = v => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(Number(v)||0);
+
+// ════════════════════════════════════════════
+//  SYNC FROM GOOGLE SHEETS
+// ════════════════════════════════════════════
+let autoTimer = null;
+
+async function doSync() {
+    const btn = document.getElementById('syncBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"><i class="ph-bold ph-arrows-clockwise"></i></span> Syncing...';
+    setSyncStatus('loading', 'Connecting...');
+
+    try {
+        const res  = await fetch('/api/sync');
+        const json = await res.json();
+
+        if (!res.ok || json.error) {
+            if (res.status === 401) {
+                setSyncStatus('error', '<a href="/auth/google" style="color:var(--red);font-weight:700;">Connect Google →</a>');
+            } else {
+                setSyncStatus('error', json.error || 'Sync failed');
+            }
+            return;
+        }
+
+        localStorage.setItem(DB_KEY, JSON.stringify(json.data));
+        const now = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+        setSyncStatus('ok', `● Synced at ${now}`);
+        document.getElementById('dbLive').style.display = 'block';
+        render();
+
+    } catch(err) {
+        setSyncStatus('error', 'Server offline');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="ph-bold ph-arrows-clockwise"></i> Sync Now';
+    }
+}
+
+function setSyncStatus(type, msg) {
+    const el = document.getElementById('syncStatus');
+    el.innerHTML = type === 'ok'
+        ? `<span class="dot">${msg}</span>`
+        : type === 'error'
+            ? `<span class="err">⚠ ${msg}</span>`
+            : `<span style="color:var(--muted)">${msg}</span>`;
+}
+
+function toggleAuto() {
+    const on = document.getElementById('autoToggle').checked;
+    document.getElementById('autoLbl').innerText = on ? 'ON' : 'OFF';
+    if (on) {
+        doSync();
+        autoTimer = setInterval(doSync, 5 * 60 * 1000);
+    } else {
+        if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    }
+}
+
+// ════════════════════════════════════════════
+//  DATE PRESETS
+// ════════════════════════════════════════════
+function preset(type) {
+    document.querySelectorAll('.btn-pre').forEach(b=>b.classList.remove('active'));
+    document.getElementById('btn-'+type).classList.add('active');
+    if      (type==='today')     setDates(TODAY, TODAY);
+    else if (type==='yesterday') setDates(YESTERDAY, YESTERDAY);
+    else if (type==='mtd')       setDates(TODAY.substring(0,8)+'01', TODAY);
+    render();
+}
+
+// ════════════════════════════════════════════
+//  MAIN RENDER
+// ════════════════════════════════════════════
+let cmpChart=null, srcChart=null;
+
+function render() {
+    const raw = localStorage.getItem(DB_KEY);
+    if (!raw) return;
+    const db   = JSON.parse(raw);
+    const from = getFrom();
+    const to   = getTo();
+    if (!from||!to) return;
+
+    document.getElementById('emptyState').style.display  = 'none';
+    document.getElementById('allContent').style.display  = 'block';
+    document.getElementById('dbLive').style.display      = 'block';
+
+    doRevenue(db,from,to);
+    doCR(db,from,to);
+    doRetention(db);
+    doDept(db,from,to);
+}
+
+// ════════════════════════════════════════════
+//  REPORT 1: REVENUE
+// ════════════════════════════════════════════
+function doRevenue(db,from,to) {
+    const sales = db.sales||[];
+    let target = 0;
+    sales.forEach(r => {
+        if (str(r['Sales_Person']).toLowerCase()==='total')
+            target = Number(r['Monthy_Target']||r['Monthly_Target'])||0;
+    });
+
+    const period = sales.filter(r => {
+        const d=normDate(r['Payment_Date']), a=Number(r['Payment_Received']);
+        return d&&d>=from&&d<=to&&a>0;
+    });
+    const actual = period.reduce((s,r)=>s+(Number(r['Payment_Received'])||0),0);
+
+    const dayMs=86400000, fromMs=new Date(from).getTime(), toMs=new Date(to).getTime();
+    const span=Math.round((toMs-fromMs)/dayMs);
+    const pf=localISO(new Date(fromMs-dayMs-span*dayMs));
+    const pt=localISO(new Date(fromMs-dayMs));
+    const prev=sales.filter(r=>{const d=normDate(r['Payment_Date']);const a=Number(r['Payment_Received']);return d&&d>=pf&&d<=pt&&a>0;})
+                    .reduce((s,r)=>s+(Number(r['Payment_Received'])||0),0);
+
+    const pct=target>0?Math.round(actual/target*100):0;
+    const clr=pct>=100?'var(--green)':pct>=50?'var(--blue)':'var(--red)';
+    document.getElementById('r1Actual').innerText=fmtINR(actual);
+    document.getElementById('r1Target').innerText=fmtINR(target);
+    document.getElementById('r1Pct').innerText=`${pct}% Achieved Till Date`;
+    document.getElementById('r1Bar').style.cssText=`width:${Math.min(pct,100)}%;background:${clr}`;
+
+    if(cmpChart)cmpChart.destroy();
+    cmpChart=new Chart(document.getElementById('chartCmp').getContext('2d'),{
+        type:'bar',
+        data:{labels:['Previous Period','Selected Period'],
+              datasets:[{data:[prev,actual],backgroundColor:['rgba(148,163,184,0.4)','rgba(59,130,246,0.85)'],borderRadius:6}]},
+        options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fmtINR(c.raw)}}},
+                 scales:{y:{display:false},x:{grid:{display:false},ticks:{color:'#94a3b8',font:{family:'Lexend',size:11}}}},
+                 maintainAspectRatio:false}
+    });
+}
+
+// ════════════════════════════════════════════
+//  REPORT 2: CR ENGINE
+// ════════════════════════════════════════════
+function doCR(db,from,to) {
+    const inq=(db.inquiry||[]).filter(r=>inRange(r['Inquiry_Date'],from,to));
+    const leads=inq.length;
+    const visits=inq.filter(r=>str(r['Visit_Done']).toLowerCase()==='yes').length;
+    const convs=inq.filter(r=>{const s=str(r['Sales_Stage']).toLowerCase();return s.includes('order won')||s==='won';}).length;
+    const crPct=leads>0?((convs/leads)*100).toFixed(1):'0.0';
+
+    document.getElementById('r2Leads').innerText=leads;
+    document.getElementById('r2Visits').innerText=visits;
+    document.getElementById('r2Conv').innerText=convs;
+    document.getElementById('r2Pct').innerText=crPct+'%';
+
+    const srcMap={};
+    inq.forEach(r=>{const s=str(r['Lead_Source'])||'Unknown';srcMap[s]=(srcMap[s]||0)+1;});
+    const CLRS=['#3b82f6','#8b5cf6','#10b981','#f59e0b','#ef4444','#06b6d4','#ec4899','#84cc16'];
+    if(srcChart)srcChart.destroy();
+    const ctx=document.getElementById('chartSrc').getContext('2d');
+    if(!Object.keys(srcMap).length){
+        ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+        ctx.fillStyle='#475569';ctx.font='13px Lexend';ctx.textAlign='center';
+        ctx.fillText('No inquiry data for this period',ctx.canvas.width/2,80);
+        return;
+    }
+    srcChart=new Chart(ctx,{
+        type:'doughnut',
+        data:{labels:Object.keys(srcMap),datasets:[{data:Object.values(srcMap),backgroundColor:CLRS,borderWidth:0}]},
+        options:{plugins:{legend:{position:'right',labels:{color:'#94a3b8',font:{family:'Lexend',size:11},boxWidth:12}}},maintainAspectRatio:false}
+    });
+}
+
+// ════════════════════════════════════════════
+//  REPORT 3: RETENTION
+// ════════════════════════════════════════════
+function doRetention(db) {
+    const members=db.members||[];
+    document.getElementById('r3Active').innerText=members.length;
+
+    const gc={};
+    members.forEach(r=>{const g=str(r['Gender'])||'Unknown';gc[g]=(gc[g]||0)+1;});
+    const total=members.length;
+    const GCONF={'Male':{color:'#3b82f6',icon:'♂'},'Female':{color:'#ec4899',icon:'♀'}};
+    let html='';
+    Object.entries(gc).sort((a,b)=>b[1]-a[1]).forEach(([g,n])=>{
+        const pct=total>0?((n/total)*100).toFixed(1):0;
+        const c=GCONF[g]||{color:'#10b981',icon:'⚥'};
+        html+=`<div class="gpill"><div class="gn" style="color:${c.color}">${n}</div><div class="gl">${c.icon} ${g}</div><div class="gp" style="color:${c.color}">${pct}%</div></div>`;
+    });
+    document.getElementById('r3Gender').innerHTML=html||'<span style="color:var(--muted)">No data</span>';
+}
+
+// ════════════════════════════════════════════
+//  LAYER 2: DEPT METRICS
+// ════════════════════════════════════════════
+function doDept(db,from,to) {
+    const sales=db.sales||[];
+    const period=sales.filter(r=>{const d=normDate(r['Payment_Date']);const a=Number(r['Payment_Received']);return d&&d>=from&&d<=to&&a>0;});
+
+    const gt=period.filter(r=>str(r['Category']).toLowerCase()==='gym'&&str(r['Membership_Type']).toLowerCase()==='new');
+    document.getElementById('l2GtCnt').innerText=gt.length;
+    document.getElementById('l2GtRev').innerText=fmtINR(gt.reduce((s,r)=>s+(Number(r['Payment_Received'])||0),0));
+
+    const pt=period.filter(r=>str(r['Category']).toLowerCase()==='pt'&&str(r['Membership_Type']).toLowerCase()==='new');
+    document.getElementById('l2PtCnt').innerText=pt.length;
+    document.getElementById('l2PtRev').innerText=fmtINR(pt.reduce((s,r)=>s+(Number(r['Payment_Received'])||0),0));
+
+    // Feedback
+    let fh='';
+    (db.feedback||[]).forEach(f=>{
+        const r=Number(f['Average_Rating'])||0;
+        const stars='★'.repeat(Math.round(r))+'☆'.repeat(5-Math.round(r));
+        fh+=`<tr><td>${f['Shift']||'—'}</td><td style="font-weight:700;color:var(--green)">${r.toFixed(2)}</td><td style="color:var(--amber);letter-spacing:2px">${stars}</td></tr>`;
+    });
+    document.getElementById('l2Feedback').innerHTML=fh||'<tr><td colspan="3" style="color:var(--muted)">No data</td></tr>';
+
+    // Trainers (ignore Member_Name col B and End_Date col C)
+    let th='';
+    (db.trainers||[]).forEach(t=>{
+        const tot=Number(t['Total_Members'])||0;
+        const notDue=Number(t['Renewal_Not_Due'])||0;
+        const over=Number(t['Renewal_Overdue'])||0;
+        const ret=tot>0?((notDue/tot)*100).toFixed(0):0;
+        const rc=ret>=90?'var(--green)':ret>=70?'var(--amber)':'var(--red)';
+        th+=`<tr>
+            <td style="font-weight:700;color:white">${t['Trainer_Name']||'—'}</td>
+            <td>${tot}</td>
+            <td><span class="badge b-green">${notDue} Safe</span></td>
+            <td><span class="badge b-red">${over} Overdue</span></td>
+            <td style="font-weight:800;color:${rc}">${ret}%</td>
+        </tr>`;
+    });
+    document.getElementById('l2Trainers').innerHTML=th||'<tr><td colspan="5" style="color:var(--muted)">No data</td></tr>';
+}
+
+// ════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════
+window.onload = function() {
+    // Set default MTD in DD/MMM/YYYY format
+    setDates(TODAY.substring(0,8)+'01', TODAY);
+
+    // Load from cache if available
+    if (localStorage.getItem(DB_KEY)) {
+        render();
+        setSyncStatus('ok', '● Loaded from cache');
+        document.getElementById('dbLive').style.display = 'block';
+    } else {
+        // No data yet — auto-trigger sync
+        doSync();
+    }
+};
+</script>
+</body>
+</html>

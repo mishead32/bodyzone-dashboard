@@ -1,0 +1,15 @@
+{
+  "name": "bodyzone-dashboard",
+  "version": "1.0.0",
+  "description": "Bodyzone CMD Dashboard — Live Google Sheets Sync Server",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "googleapis": "^140.0.0"
+  }
+}

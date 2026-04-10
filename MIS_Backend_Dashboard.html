@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MIS Data Portal — Bodyzone</title>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Google Identity Services -->
+    <script src="https://accounts.google.com/gsi/client"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #f1f5f9;
+            font-family: 'Lexend', sans-serif;
+            min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            color: #0f172a;
+        }
+        .card {
+            background: #fff;
+            border-radius: 24px;
+            box-shadow: 0 12px 48px rgba(0,0,0,0.12);
+            padding: 2.5rem;
+            width: 100%; max-width: 580px;
+        }
+
+        /* Brand */
+        .brand { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 1.5rem; }
+        .brand-icon {
+            width: 48px; height: 48px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.5rem; color: #fff;
+        }
+        .brand-text h1 { font-size: 1.3rem; font-weight: 700; color: #1e293b; }
+        .brand-text p  { font-size: 0.82rem; color: #64748b; }
+        .divider { height: 1px; background: #e2e8f0; margin: 1.4rem 0; }
+
+        /* Setup Panel */
+        .setup-panel {
+            background: #fffbeb; border: 1px solid #fcd34d;
+            border-radius: 14px; padding: 1.4rem;
+            margin-bottom: 1.4rem;
+        }
+        .setup-panel h3 { font-size: 0.95rem; font-weight: 700; color: #78350f; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.4rem; }
+        .setup-steps { list-style: none; padding: 0; counter-reset: step; }
+        .setup-steps li {
+            counter-increment: step;
+            display: flex; gap: 0.7rem; align-items: flex-start;
+            font-size: 0.82rem; color: #44403c; margin-bottom: 0.6rem; line-height: 1.5;
+        }
+        .setup-steps li::before {
+            content: counter(step);
+            background: #f59e0b; color: white; border-radius: 50%;
+            width: 20px; height: 20px; min-width: 20px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 0.75rem; margin-top: 1px;
+        }
+        .setup-steps li a { color: #1d4ed8; font-weight: 600; }
+        .setup-steps li code {
+            background: #fff3cd; border-radius: 4px; padding: 1px 5px;
+            font-family: monospace; font-size: 0.8rem; color: #78350f;
+        }
+
+        /* Client ID Input */
+        .input-row { display: flex; gap: 0.6rem; margin-top: 1rem; }
+        .input-row input {
+            flex: 1;
+            background: #fff; border: 1.5px solid #d97706;
+            border-radius: 8px; padding: 0.65rem 0.9rem;
+            font-family: 'Lexend', sans-serif; font-size: 0.82rem;
+            color: #1e293b; outline: none;
+        }
+        .input-row input:focus { border-color: #3b82f6; }
+        .btn-save {
+            background: #d97706; color: white;
+            border: none; border-radius: 8px;
+            padding: 0.65rem 1.2rem; cursor: pointer;
+            font-family: 'Lexend', sans-serif; font-weight: 700;
+            font-size: 0.82rem; white-space: nowrap;
+            transition: 0.2s;
+        }
+        .btn-save:hover { background: #b45309; }
+
+        /* Sheet link */
+        .sheet-link {
+            display: flex; align-items: center; gap: 0.8rem;
+            background: #f8fafc; border: 1px solid #e2e8f0;
+            border-radius: 10px; padding: 0.8rem 1.1rem;
+            text-decoration: none; color: #334155;
+            font-weight: 600; font-size: 0.88rem;
+            transition: 0.2s; margin-bottom: 1.2rem;
+        }
+        .sheet-link:hover { background: #eff6ff; border-color: #3b82f6; color: #1d4ed8; }
+        .sheet-link i { font-size: 1.2rem; color: #3b82f6; }
+
+        /* Sync Button */
+        .sync-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white; border: none; border-radius: 14px;
+            padding: 1.1rem; font-size: 1.05rem; font-weight: 700;
+            cursor: pointer; display: flex; align-items: center;
+            justify-content: center; gap: 0.7rem;
+            font-family: 'Lexend', sans-serif; transition: 0.2s;
+        }
+        .sync-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(59,130,246,0.4);
+        }
+        .sync-btn:disabled { opacity: 0.65; cursor: not-allowed; transform: none; }
+
+        /* Auth badge */
+        .auth-badge {
+            display: flex; align-items: center; justify-content: space-between;
+            background: #f0fdf4; border: 1px solid #bbf7d0;
+            border-radius: 10px; padding: 0.7rem 1rem;
+            margin-bottom: 1.2rem; font-size: 0.85rem; color: #166534;
+        }
+        .auth-badge .btn-signout {
+            background: none; border: 1px solid #16a34a;
+            color: #16a34a; border-radius: 6px; padding: 0.3rem 0.7rem;
+            font-family: 'Lexend', sans-serif; font-size: 0.78rem;
+            cursor: pointer; font-weight: 600;
+        }
+        .auth-badge .btn-signout:hover { background: #dcfce7; }
+
+        /* Auto-sync row */
+        .auto-row {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-top: 1rem; padding: 0.75rem 1rem;
+            background: #f8fafc; border-radius: 10px;
+            font-size: 0.85rem; color: #475569;
+        }
+        .toggle { position: relative; display: inline-block; width: 40px; height: 22px; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; inset: 0; background: #cbd5e1; border-radius: 22px; cursor: pointer; transition: 0.3s; }
+        .slider:before { content:''; position: absolute; width: 16px; height: 16px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.3s; }
+        input:checked + .slider { background: #3b82f6; }
+        input:checked + .slider:before { transform: translateX(18px); }
+
+        /* Status */
+        .status-box { margin-top: 1.2rem; border-radius: 10px; padding: 1rem 1.2rem; display: none; font-size: 0.88rem; line-height: 1.7; }
+        .s-idle    { background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; display:block; }
+        .s-loading { background:#fefce8; border:1px solid #fde68a; color:#92400e; display:block; }
+        .s-success { background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; display:block; }
+        .s-error   { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; display:block; }
+
+        .pills { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.6rem; }
+        .pill { background: rgba(0,0,0,0.07); border-radius: 20px; padding: 0.2rem 0.75rem; font-size: 0.78rem; font-weight: 600; }
+        .last-sync { text-align: center; font-size: 0.75rem; color: #94a3b8; margin-top: 0.8rem; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spin { display: inline-block; animation: spin 1s linear infinite; }
+    </style>
+</head>
+<body>
+<div class="card">
+
+    <!-- Brand -->
+    <div class="brand">
+        <div class="brand-icon"><i class="ph-fill ph-database"></i></div>
+        <div class="brand-text">
+            <h1>MIS Data Portal</h1>
+            <p>Bodyzone CMD Dashboard — Live Sync Engine</p>
+        </div>
+    </div>
+
+    <!-- ── SETUP PANEL (hidden after Client ID is saved) ── -->
+    <div class="setup-panel" id="setupPanel">
+        <h3><i class="ph-bold ph-key"></i> One-Time Google Cloud Setup</h3>
+        <ol class="setup-steps">
+            <li>Go to <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a> → Create new project → name it <em>Bodyzone Dashboard</em></li>
+            <li>Left menu → <strong>APIs &amp; Services</strong> → <strong>Library</strong> → Search <code>Google Sheets API</code> → Enable it</li>
+            <li><strong>APIs &amp; Services</strong> → <strong>Credentials</strong> → <em>Create Credentials</em> → <strong>OAuth 2.0 Client ID</strong></li>
+            <li>Application type: <strong>Web application</strong><br>
+                Under <em>"Authorised JavaScript origins"</em> click <strong>Add URI</strong> → type exactly: <code>null</code> (for local file access)</li>
+            <li>Click <strong>Create</strong> → Copy the <strong>Client ID</strong> (looks like <code>xxxx.apps.googleusercontent.com</code>)</li>
+            <li>Paste your Client ID below and click Save</li>
+        </ol>
+        <div class="input-row">
+            <input type="text" id="clientIdInput" placeholder="Paste your OAuth Client ID here..." />
+            <button class="btn-save" onclick="saveClientId()"><i class="ph-bold ph-floppy-disk"></i> Save</button>
+        </div>
+    </div>
+
+    <!-- ── AUTH BADGE (shown when signed in) ── -->
+    <div id="authBadge" class="auth-badge" style="display:none;">
+        <span><i class="ph-fill ph-check-circle"></i> Signed in as: <strong id="signedInEmail">—</strong></span>
+        <button class="btn-signout" onclick="signOut()">Sign Out</button>
+    </div>
+
+    <!-- Open Sheet Link -->
+    <a class="sheet-link" href="https://docs.google.com/spreadsheets/d/1beTgBssBpY6n5XU4pIX9JMajxCLDP6LkoEpea4zlgHY/edit" target="_blank">
+        <i class="ph-fill ph-google-logo"></i>
+        Open Bodyzone Master Google Sheet
+        <i class="ph-bold ph-arrow-square-out" style="margin-left:auto; opacity:0.5; font-size:0.95rem;"></i>
+    </a>
+
+    <div class="divider"></div>
+
+    <!-- Sync Button -->
+    <button class="sync-btn" id="syncBtn" onclick="handleSync()">
+        <i class="ph-bold ph-arrows-clockwise"></i>
+        Sync Now from Google Sheets
+    </button>
+
+    <!-- Auto-sync -->
+    <div class="auto-row">
+        <span>Auto-sync every 5 minutes</span>
+        <label style="display:flex; align-items:center; gap:0.5rem;">
+            <span id="autoLabel" style="font-weight:600; font-size:0.82rem;">OFF</span>
+            <label class="toggle">
+                <input type="checkbox" id="autoToggle" onchange="toggleAutoSync()">
+                <span class="slider"></span>
+            </label>
+        </label>
+    </div>
+
+    <!-- Status -->
+    <div id="statusBox" class="status-box s-idle">
+        <i class="ph-bold ph-info"></i>
+        Click <strong>Sync Now</strong>. Google will ask you to sign in (one-time per session), then data loads instantly.
+    </div>
+    <div class="last-sync" id="lastSync"></div>
+
+</div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+const SHEET_ID  = '1beTgBssBpY6n5XU4pIX9JMajxCLDP6LkoEpea4zlgHY';
+const DB_KEY    = 'Bodyzone_Relational_DB';
+const CID_KEY   = 'BZ_OAUTH_CLIENT_ID';
+const SHEETS    = ['Sales', 'Inquiry', 'Members', 'Trainers', 'Feedback'];
+const SCOPE     = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+
+let tokenClient  = null;
+let accessToken  = null;
+let userEmail    = null;
+let autoTimer    = null;
+let pendingSync  = false;
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+window.onload = function () {
+    const savedCid = localStorage.getItem(CID_KEY);
+    if (savedCid) {
+        document.getElementById('setupPanel').style.display = 'none';
+        document.getElementById('clientIdInput').value = savedCid;
+        initTokenClient(savedCid);
+    }
+    const existing = localStorage.getItem(DB_KEY);
+    if (existing) {
+        setStatus('idle', '<i class="ph-bold ph-database"></i> Cached data found. Click <strong>Sync Now</strong> to refresh.');
+    }
+};
+
+function saveClientId() {
+    const cid = document.getElementById('clientIdInput').value.trim();
+    if (!cid || !cid.includes('.apps.googleusercontent.com')) {
+        alert('Please paste a valid OAuth Client ID (ends with .apps.googleusercontent.com)');
+        return;
+    }
+    localStorage.setItem(CID_KEY, cid);
+    document.getElementById('setupPanel').style.display = 'none';
+    initTokenClient(cid);
+    setStatus('idle', '<i class="ph-bold ph-check-circle"></i> Client ID saved! Now click <strong>Sync Now</strong> to connect Google Sheets.');
+}
+
+function initTokenClient(clientId) {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: SCOPE,
+        callback: async (resp) => {
+            if (resp.error) {
+                setStatus('error', '<strong>Google Auth Error:</strong> ' + resp.error_description);
+                resetBtn();
+                return;
+            }
+            accessToken = resp.access_token;
+            // Get user info
+            try {
+                const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                    headers: { Authorization: 'Bearer ' + accessToken }
+                });
+                const u = await r.json();
+                userEmail = u.email || 'Google Account';
+                document.getElementById('signedInEmail').innerText = userEmail;
+                document.getElementById('authBadge').style.display = 'flex';
+            } catch(e) {}
+
+            if (pendingSync) { pendingSync = false; await fetchAllSheets(); }
+        }
+    });
+}
+
+// ─── SIGN OUT ─────────────────────────────────────────────────────────────────
+function signOut() {
+    if (accessToken) {
+        google.accounts.oauth2.revoke(accessToken, () => {});
+    }
+    accessToken = null;
+    userEmail   = null;
+    document.getElementById('authBadge').style.display = 'none';
+    setStatus('idle', '<i class="ph-bold ph-sign-out"></i> Signed out. Click Sync Now to sign in again.');
+}
+
+// ─── HANDLE SYNC CLICK ────────────────────────────────────────────────────────
+function handleSync() {
+    if (!tokenClient) {
+        setStatus('error', 'Please save your OAuth Client ID first (setup steps above).');
+        return;
+    }
+    setBtnLoading();
+    if (!accessToken) {
+        // Not signed in → trigger Google sign-in popup
+        pendingSync = true;
+        tokenClient.requestAccessToken({ prompt: 'consent' });
+    } else {
+        // Already signed in → sync directly
+        fetchAllSheets();
+    }
+}
+
+// ─── FETCH ALL SHEETS ─────────────────────────────────────────────────────────
+async function fetchAllSheets() {
+    setStatus('loading', '<span class="spin"><i class="ph-bold ph-arrows-clockwise"></i></span> Connecting to Google Sheets — fetching all tabs...');
+
+    try {
+        const results = await Promise.all(SHEETS.map(name => fetchSheet(name)));
+        const [sales, inquiry, members, trainers, feedback] = results;
+
+        const database = { sales, inquiry, members, trainers, feedback };
+        localStorage.setItem(DB_KEY, JSON.stringify(database));
+
+        const now = new Date().toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+        document.getElementById('lastSync').innerText = 'Last synced: ' + now;
+
+        setStatus('success',
+            '<strong><i class="ph-bold ph-check-circle"></i> Sync Successful!</strong><br>' +
+            '<div class="pills">' +
+                '<span class="pill">Sales: '     + sales.length    + '</span>' +
+                '<span class="pill">Inquiries: ' + inquiry.length  + '</span>' +
+                '<span class="pill">Members: '   + members.length  + '</span>' +
+                '<span class="pill">Trainers: '  + trainers.length + '</span>' +
+                '<span class="pill">Feedback: '  + feedback.length + '</span>' +
+            '</div>' +
+            '<div style="margin-top:0.5rem;">CMD War Room is now live with the latest data.</div>'
+        );
+
+    } catch (err) {
+        // Token might be expired — clear and retry
+        if (err.message && err.message.includes('401')) {
+            accessToken = null;
+            document.getElementById('authBadge').style.display = 'none';
+            setStatus('error', '<strong>Session expired.</strong> Click Sync Now to sign in again.');
+        } else {
+            setStatus('error', '<strong>Error:</strong> ' + err.message);
+        }
+    }
+    resetBtn();
+}
+
+// ─── FETCH A SINGLE SHEET TAB ─────────────────────────────────────────────────
+async function fetchSheet(sheetName) {
+    const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID +
+                '/values/' + encodeURIComponent(sheetName) +
+                '?valueRenderOption=FORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING';
+
+    const res = await fetch(url, {
+        headers: { Authorization: 'Bearer ' + accessToken }
+    });
+
+    if (res.status === 401) throw new Error('401 Unauthorized');
+    if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error('Sheet "' + sheetName + '": ' + (errBody.error && errBody.error.message || res.statusText));
+    }
+
+    const json = await res.json();
+    const values = json.values || [];
+    if (values.length < 2) return [];
+
+    const headers = values[0].map(h => String(h).trim());
+
+    return values.slice(1).map(row => {
+        const obj = {};
+        headers.forEach((h, i) => {
+            let v = row[i] !== undefined ? row[i] : null;
+            // Normalise Google Sheets date formats (DD/MM/YYYY → YYYY-MM-DD)
+            if (typeof v === 'string' && v.match(/^\d{1,2}\/\d{1,2}\/\d{4}$/)) {
+                const [d, m, y] = v.split('/');
+                v = y + '-' + m.padStart(2,'0') + '-' + d.padStart(2,'0');
+            }
+            obj[h] = v;
+        });
+        return obj;
+    }).filter(row => Object.values(row).some(v => v !== null && v !== ''));
+}
+
+// ─── AUTO-SYNC ────────────────────────────────────────────────────────────────
+function toggleAutoSync() {
+    const on = document.getElementById('autoToggle').checked;
+    document.getElementById('autoLabel').innerText = on ? 'ON' : 'OFF';
+    if (on) {
+        handleSync();
+        autoTimer = setInterval(handleSync, 5 * 60 * 1000);
+    } else {
+        if (autoTimer) clearInterval(autoTimer);
+        autoTimer = null;
+    }
+}
+
+// ─── UI HELPERS ───────────────────────────────────────────────────────────────
+function setBtnLoading() {
+    const btn = document.getElementById('syncBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"><i class="ph-bold ph-arrows-clockwise"></i></span> Syncing...';
+}
+function resetBtn() {
+    const btn = document.getElementById('syncBtn');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="ph-bold ph-arrows-clockwise"></i> Sync Now from Google Sheets';
+}
+function setStatus(type, html) {
+    const box = document.getElementById('statusBox');
+    box.className = 'status-box s-' + type;
+    box.innerHTML  = html;
+}
+</script>
+</body>
+</html>

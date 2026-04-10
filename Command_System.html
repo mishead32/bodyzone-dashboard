@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Command System</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <style>
+        :root {
+            --bg-dark: #09090b;
+            --sidebar-bg: #111115;
+            --panel-bg: rgba(25, 25, 30, 0.6);
+            --panel-border: rgba(255, 255, 255, 0.05);
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --accent-cyan: #06b6d4;
+            --accent-pink: #f43f5e;
+            --accent-green: #10b981;
+            --accent-purple: #8b5cf6;
+            --accent-gold: #fbbf24;
+            --red-alert: #ef4444;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar Navigation */
+        .sidebar {
+            width: 280px;
+            background-color: var(--sidebar-bg);
+            border-right: 1px solid var(--panel-border);
+            padding: 2rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .brand {
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--text-main), var(--text-sub));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 2rem;
+            display: flex; align-items: center; gap: 0.5rem;
+        }
+
+        .nav-item {
+            padding: 1rem 1.2rem;
+            border-radius: 12px;
+            color: var(--text-sub);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        .nav-item:hover { color: var(--text-main); background: rgba(255,255,255,0.02); }
+        .nav-item.active { 
+            color: var(--text-main); 
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+
+        /* Upload Button in Sidebar */
+        .upload-wrapper { margin-top: auto; }
+        .upload-btn {
+            width: 100%;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            color: white; padding: 1rem; border-radius: 12px; cursor: pointer;
+            font-weight: 700; text-align: center; border: none; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+            transition: opacity 0.3s ease;
+        }
+        .upload-btn:hover { opacity: 0.9; }
+        input[type="file"] { display: none; }
+
+        /* Main Content Area */
+        .main-content {
+            flex: 1; padding: 2rem; overflow-y: auto; position: relative;
+            background: radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.03), transparent 50%);
+        }
+
+        /* Tabs Logic */
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.4s ease forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .header-section { margin-bottom: 2rem; }
+        .header-section h2 { font-size: 2rem; font-weight: 800; margin-bottom: 0.5rem; }
+        .header-section p { color: var(--text-sub); }
+
+        /* Grid Layouts */
+        .grid-dashboard {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            backdrop-filter: blur(20px);
+        }
+
+        .panel-header { font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; color: var(--text-main); }
+        .panel-header i { color: var(--text-sub); font-size: 1.3rem; }
+
+        /* Specific Spans */
+        .col-span-12 { grid-column: span 12; }
+        .col-span-8 { grid-column: span 8; }
+        .col-span-4 { grid-column: span 4; }
+        .col-span-6 { grid-column: span 6; }
+        .col-span-3 { grid-column: span 3; }
+
+        /* Metrics list */
+        .metric-row { display: flex; justify-content: space-between; padding: 0.8rem 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+        .metric-row:last-child { border-bottom: none; }
+        .metric-label { color: var(--text-sub); font-size: 0.95rem; }
+        .metric-value { font-weight: 700; font-size: 1.1rem; }
+
+        /* Alert Box */
+        .alert-box { background: rgba(239, 68, 68, 0.1); border-left: 4px solid var(--red-alert); padding: 1rem; margin-bottom: 1rem; border-radius: 0 8px 8px 0;}
+        .alert-box h4 { color: var(--red-alert); margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.5rem; }
+        .alert-box p { color: var(--text-sub); font-size: 0.9rem; }
+
+        /* KPI Block */
+        .kpi-block { text-align: left; }
+        .kpi-title { color: var(--text-sub); font-size: 0.9rem; margin-bottom: 0.5rem; font-weight: 500;}
+        .kpi-number { font-size: 2.5rem; font-weight: 800; display: flex; align-items: baseline; gap: 0.5rem;}
+        .kpi-trend { font-size: 1rem; font-weight: 600; }
+        .text-green { color: var(--accent-green); }
+        .text-red { color: var(--accent-pink); }
+
+        canvas { width: 100% !important; max-height: 300px; }
+        .funnel-canvas { max-height: 250px; }
+
+        /* Leaderboard */
+        .leader-item { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+        .leader-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--panel-border); display: flex; align-items: center; justify-content: center; font-weight: 700;}
+        .leader-info h4 { font-size: 0.95rem; }
+        .leader-info p { font-size: 0.8rem; color: var(--text-sub); }
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="brand">
+            <i class="ph-fill ph-crosshair"></i> COMMAND SYSTEM
+        </div>
+        
+        <div class="nav-item active" onclick="switchTab('layer1')">
+            <i class="ph ph-squares-four"></i> Layer 1: CMD Panel
+        </div>
+        <div class="nav-item" onclick="switchTab('layer2')">
+            <i class="ph ph-barbell"></i> Layer 2: Bodyzone
+        </div>
+        
+        <div class="upload-wrapper">
+            <label class="upload-btn">
+                <i class="ph ph-upload-simple"></i> Upload Backend Data
+                <input type="file" id="csvFileInput" accept=".csv">
+            </label>
+            <p style="text-align: center; font-size: 0.8rem; color: var(--text-sub); margin-top: 0.8rem;">
+                Requires: Master_Data_Template.csv
+            </p>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+
+        <!-- LAYER 1: CMD DASHBOARD -->
+        <div id="layer1" class="tab-content active">
+            <div class="header-section">
+                <h2>cmd_pulse();</h2>
+                <p>Top signals only. Brutal clarity across all verticals.</p>
+            </div>
+
+            <!-- Row 1 -->
+            <div class="grid-dashboard">
+                <!-- Revenue Intelligence -->
+                <div class="panel col-span-8">
+                    <div class="panel-header">1. Revenue Intelligence (MTD) <i class="ph ph-currency-inr"></i></div>
+                    <div style="display: flex; gap: 2rem; margin-bottom: 1.5rem;">
+                        <div class="kpi-block">
+                            <div class="kpi-title">Total Revenue Collected</div>
+                            <div class="kpi-number" id="cmd-total-rev">₹0</div>
+                        </div>
+                        <div class="kpi-block">
+                            <div class="kpi-title">Target Progression</div>
+                            <div class="kpi-number" id="cmd-target-pct">0%</div>
+                        </div>
+                    </div>
+                    <div style="height: 200px;">
+                        <canvas id="revSourceChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- RED ZONE Alerts -->
+                <div class="panel col-span-4" style="border-color: rgba(239, 68, 68, 0.3);">
+                    <div class="panel-header" style="color: var(--red-alert);">5. Alerts (RED ZONE) <i class="ph-fill ph-warning-octagon"></i></div>
+                    <div id="cmd-red-zone">
+                        <div class="alert-box"><p>Pending Data Upload. Upload CSV to generate AI alerts.</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Row 2 -->
+            <div class="grid-dashboard">
+                <!-- Conversion Funnel -->
+                <div class="panel col-span-4">
+                    <div class="panel-header">2. Conversion Funnel <i class="ph ph-funnel-simple"></i></div>
+                    <div class="metric-row"><span class="metric-label">Leads Generated</span><span class="metric-value" id="f-leads">0</span></div>
+                    <div class="metric-row"><span class="metric-label">Calls Done</span><span class="metric-value" id="f-calls">0</span></div>
+                    <div class="metric-row"><span class="metric-label">Visits</span><span class="metric-value" id="f-visits">0</span></div>
+                    <div class="metric-row"><span class="metric-label">Conversions</span><span class="metric-value text-green" id="f-convs">0</span></div>
+                    <div class="metric-row"><span class="metric-label">Conversion %</span><span class="metric-value" id="f-pct">0%</span></div>
+                    <div style="margin-top:20px;">
+                        <canvas class="funnel-canvas" id="funnelChartCmd"></canvas>
+                    </div>
+                </div>
+
+                <!-- Retention Engine -->
+                <div class="panel col-span-4">
+                    <div class="panel-header">3. Retention Engine <i class="ph ph-arrows-clockwise"></i></div>
+                    <div class="metric-row"><span class="metric-label">Active Members</span><span class="metric-value" id="r-active">0</span></div>
+                    <div class="metric-row"><span class="metric-label" style="color: var(--accent-pink);">At Risk (Low Attd)</span><span class="metric-value text-red" id="r-risk">0</span></div>
+                    <div class="metric-row"><span class="metric-label">Renewals Due</span><span class="metric-value" id="r-due">0</span></div>
+                    <div class="metric-row"><span class="metric-label">Renewals Done</span><span class="metric-value text-green" id="r-done">0</span></div>
+                    <div class="metric-row"><span class="metric-label">Drop-offs</span><span class="metric-value" id="r-drop">0</span></div>
+                    
+                    <div style="margin-top:20px; text-align:center;">
+                        <canvas id="retentionDoughnut"></canvas>
+                    </div>
+                </div>
+
+                <!-- Team Performance -->
+                <div class="panel col-span-4">
+                    <div class="panel-header">4. Team Performance Radar <i class="ph ph-users-three"></i></div>
+                    <div class="metric-row"><span class="metric-label">Avg Daily Productivity</span><span class="metric-value text-green" id="t-prod">0%</span></div>
+                    <div class="metric-row"><span class="metric-label">Staff Absentees</span><span class="metric-value text-red" id="t-absent">0</span></div>
+                    
+                    <h5 style="margin: 1.5rem 0 0.8rem; color: var(--text-sub);">Top Performers</h5>
+                    <div id="t-top">Pending Data</div>
+
+                    <h5 style="margin: 1.5rem 0 0.8rem; color: var(--text-sub);">Bottom Performers (Liabilities)</h5>
+                    <div id="t-bottom">Pending Data</div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- LAYER 2: BODYZONE DASHBOARD -->
+        <div id="layer2" class="tab-content">
+            <div class="header-section">
+                <h2>dept_bodyzone();</h2>
+                <p>Operational deep-dive. Tracking actual gym floor metrics.</p>
+            </div>
+
+            <div class="grid-dashboard">
+                <div class="panel col-span-6">
+                    <div class="panel-header">Core Revenues <i class="ph ph-chart-line-up"></i></div>
+                    <canvas id="bzRevenueChart"></canvas>
+                </div>
+                <div class="panel col-span-6">
+                    <div class="panel-header">Operational KPIs <i class="ph ph-activity"></i></div>
+                    <div class="metric-row"><span class="metric-label">Total PT Revenue</span><span class="metric-value" id="bz-pt-rev">₹0</span></div>
+                    <div class="metric-row"><span class="metric-label">PT Sessions vs Payment Mismatch</span><span class="metric-value text-red" id="bz-pt-miss">0</span></div>
+                    <div class="metric-row"><span class="metric-label">New Premium Packages</span><span class="metric-value" id="bz-new-prem">0</span></div>
+                    <div class="metric-row"><span class="metric-label">New Standard Packages</span><span class="metric-value" id="bz-new-std">0</span></div>
+                    <div class="metric-row"><span class="metric-label">Avg Member Satisfaction Score</span><span class="metric-value text-green" id="bz-sat" style="font-size:1.5rem;">0.0 / 5</span></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        // Tab logic
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+
+        // Global Chart Instances
+        let srcChart, funChart, retChart, bzRevChart;
+
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.font.family = "'Inter', sans-serif";
+        Chart.defaults.plugins.legend.labels.color = '#f8fafc';
+
+        function formatINR(val) {
+            return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
+        }
+
+        document.getElementById('csvFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                Papa.parse(file, {
+                    header: true,
+                    dynamicTyping: true,
+                    complete: function(results) {
+                        processBackendData(results.data);
+                    }
+                });
+            }
+        });
+
+        function processBackendData(data) {
+            const valid = data.filter(r => r.Date);
+            if(valid.length === 0) return;
+
+            // Aggregators for MTD
+            let sumOrg=0, sumPaid=0, sumRef=0, sumWalk=0, targetRev=0;
+            let sumLeads=0, sumCalls=0, sumVisits=0, sumConvs=0;
+            let sumRenewDue=0, sumRenewDone=0, sumDrop=0;
+            let sumPTRev=0, sumPTMiss=0, sumNewPrem=0, sumNewStd=0;
+            let sumSatScore=0, validDays=0;
+
+            // Latest Day State
+            let latestActive=0, latestRisk=0, latestAbsentees=0, latestProd=0;
+            let alerts = {};
+            let tops = "", bottoms = "";
+
+            // Arrays for Charts
+            let dates = [];
+            let _orgRev = [], _paidRev = [];
+
+            valid.forEach((r, i) => {
+                sumOrg += (r.Rev_Organic||0); sumPaid += (r.Rev_Paid||0);
+                sumRef += (r.Rev_Referral||0); sumWalk += (r.Rev_Walkin||0);
+                targetRev = r.Rev_Target || targetRev; // Take latest target
+
+                sumLeads += (r.Leads||0); sumCalls += (r.Calls||0);
+                sumVisits += (r.Visits||0); sumConvs += (r.Conversions||0);
+                
+                sumRenewDue += (r.Renewals_Due||0); sumRenewDone += (r.Renewals_Done||0);
+                sumDrop += (r.Drop_offs||0);
+                
+                sumPTRev += (r.PT_Revenue||0); sumPTMiss += (r.PT_Mismatch||0);
+                sumNewPrem += (r.New_Memb_Premium||0); sumNewStd += (r.New_Memb_Standard||0);
+                
+                if (r.Satisfaction_Score) { sumSatScore += r.Satisfaction_Score; validDays++; }
+
+                dates.push(String(r.Date).substring(5));
+                _orgRev.push(r.Rev_Organic||0);
+                _paidRev.push(r.Rev_Paid||0);
+
+                if (i === valid.length - 1) {
+                    // Latest snapshot
+                    latestActive = r.Active_Members||0;
+                    latestRisk = r.Members_At_Risk||0;
+                    latestAbsentees = r.Absentees||0;
+                    latestProd = r.Staff_Productivity||0;
+                    
+                    tops = r.Top_Performers||"";
+                    bottoms = r.Bottom_Performers||"";
+                    
+                    alerts = {
+                        tasks: r.Alert_Tasks_Overdue||0,
+                        leads: r.Alert_Leads_Uncalled||0,
+                        visits: r.Alert_Missing_Visits||0,
+                        camp: r.Alert_High_Spend_Camp||0
+                    };
+                }
+            });
+
+            const totalRev = sumOrg + sumPaid + sumRef + sumWalk;
+            const targetPct = targetRev > 0 ? ((totalRev / targetRev)*100).toFixed(0) : 0;
+            const convPct = sumLeads > 0 ? ((sumConvs / sumLeads)*100).toFixed(1) : 0;
+            const avgSat = validDays > 0 ? (sumSatScore / validDays).toFixed(1) : 0;
+
+            // --- POPULATE LAYER 1 ---
+            document.getElementById('cmd-total-rev').innerText = formatINR(totalRev);
+            document.getElementById('cmd-target-pct').innerText = targetPct + '%';
+            
+            document.getElementById('f-leads').innerText = sumLeads;
+            document.getElementById('f-calls').innerText = sumCalls;
+            document.getElementById('f-visits').innerText = sumVisits;
+            document.getElementById('f-convs').innerText = sumConvs;
+            document.getElementById('f-pct').innerText = convPct + '%';
+
+            document.getElementById('r-active').innerText = latestActive;
+            document.getElementById('r-risk').innerText = latestRisk;
+            document.getElementById('r-due').innerText = sumRenewDue;
+            document.getElementById('r-done').innerText = sumRenewDone;
+            document.getElementById('r-drop').innerText = sumDrop;
+
+            document.getElementById('t-prod').innerText = latestProd + '%';
+            document.getElementById('t-absent').innerText = latestAbsentees;
+
+            // Render Leaders
+            let topHTML = "", botHTML = "";
+            tops.split('|').forEach(n => topHTML += `<div class="leader-item"><div class="leader-avatar">${n.charAt(0)}</div><div class="leader-info"><h4>${n}</h4><p>High Performance</p></div></div>`);
+            bottoms.split('|').forEach(n => botHTML += `<div class="leader-item"><div class="leader-avatar" style="color:var(--red-alert); border:1px solid rgba(239,68,68,0.3); background:rgba(239,68,68,0.05);">${n.charAt(0)}</div><div class="leader-info"><h4 style="color:var(--text-main);">${n}</h4><p>Needs Intervention</p></div></div>`);
+            document.getElementById('t-top').innerHTML = topHTML;
+            document.getElementById('t-bottom').innerHTML = botHTML;
+
+            // Render Alerts
+            let alertHtml = "";
+            if (alerts.tasks > 0) alertHtml += `<div class="alert-box"><h4><i class="ph-fill ph-warning"></i> ${alerts.tasks} Tasks Overdue > 7 Days</h4><p>Immediate manager follow-up required.</p></div>`;
+            if (alerts.leads > 0) alertHtml += `<div class="alert-box"><h4><i class="ph-fill ph-phone-disconnect"></i> ${alerts.leads} Leads Not Called (24hr)</h4><p>Hot leads are cooling off. Fix sales pipeline.</p></div>`;
+            if (alerts.visits > 0) alertHtml += `<div class="alert-box" style="border-color:var(--accent-gold); background:rgba(251, 191, 36, 0.1);">
+                <h4 style="color:var(--accent-gold);"><i class="ph-fill ph-clock"></i> ${alerts.visits} Members Absent > 21 Days</h4><p>Retention risk high. Call members today.</p></div>`;
+            if (alertHtml === "") alertHtml = `<div class="alert-box" style="border-color:var(--accent-green); background:rgba(16, 185, 129, 0.1);"><h4 style="color:var(--accent-green);"><i class="ph-fill ph-check-circle"></i> System Clear</h4><p>No major red flags detected today.</p></div>`;
+            document.getElementById('cmd-red-zone').innerHTML = alertHtml;
+
+            // --- POPULATE LAYER 2 (BODYZONE) ---
+            document.getElementById('bz-pt-rev').innerText = formatINR(sumPTRev);
+            document.getElementById('bz-pt-miss').innerText = sumPTMiss;
+            document.getElementById('bz-new-prem').innerText = sumNewPrem;
+            document.getElementById('bz-new-std').innerText = sumNewStd;
+            document.getElementById('bz-sat').innerText = avgSat + " / 5.0";
+
+            // --- RENDER CHARTS ---
+            
+            // CMD: Revenue Source Doughnut
+            const ctxSrc = document.getElementById('revSourceChart').getContext('2d');
+            if(srcChart) srcChart.destroy();
+            srcChart = new Chart(ctxSrc, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Organic', 'Paid Ad', 'Referral', 'Walk-in'],
+                    datasets: [{
+                        data: [sumOrg, sumPaid, sumRef, sumWalk],
+                        backgroundColor: ['#06b6d4', '#f43f5e', '#8b5cf6', '#10b981'],
+                        borderWidth: 0, cutout: '70%'
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+            });
+
+            // CMD: Funnel
+            const ctxFun = document.getElementById('funnelChartCmd').getContext('2d');
+            if(funChart) funChart.destroy();
+            funChart = new Chart(ctxFun, {
+                type: 'bar',
+                data: {
+                    labels: ['Leads', 'Calls', 'Visits', 'Conversions'],
+                    datasets: [{
+                        label: 'Funnel Counts',
+                        data: [sumLeads, sumCalls, sumVisits, sumConvs],
+                        backgroundColor: '#8b5cf6',
+                        borderRadius: 6
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y:{grid:{color:'rgba(255,255,255,0.05)'}} }, plugins:{legend:{display:false}} }
+            });
+
+            // BZ: Revenue Trend
+            const ctxBz = document.getElementById('bzRevenueChart').getContext('2d');
+            if(bzRevChart) bzRevChart.destroy();
+            bzRevChart = new Chart(ctxBz, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [
+                        { label: 'Organic Revenue', data: _orgRev, borderColor: '#06b6d4', tension: 0.3, backgroundColor: 'rgba(6, 182, 212, 0.1)', fill:true },
+                        { label: 'Paid Campaigns', data: _paidRev, borderColor: '#f43f5e', tension: 0.3, backgroundColor: 'rgba(244, 63, 94, 0.1)', fill:true }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y:{grid:{color:'rgba(255,255,255,0.05)'}}, x:{grid:{display:false}} } }
+            });
+        }
+    </script>
+</body>
+</html>
