@@ -8,9 +8,8 @@ const app  = express();
 const PORT = process.env.PORT || 3000;
 
 // ─── CREDENTIALS ──────────────────────────────────────────────────────────────
-const CREDS       = require('./credentials.json');
-const CLIENT_ID   = CREDS.web.client_id;
-const CLIENT_SECRET = CREDS.web.client_secret;
+const CLIENT_ID = "";
+const CLIENT_SECRET = "";
 const REDIRECT_URI  = process.env.REDIRECT_URI || `http://localhost:${PORT}/auth/callback`;
 
 const SHEET_ID  = '1beTgBssBpY6n5XU4pIX9JMajxCLDP6LkoEpea4zlgHY';
